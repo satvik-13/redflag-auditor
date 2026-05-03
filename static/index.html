@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RedFlag — Contract Auditor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --red: #ff3b3b;
+    --orange: #ff9500;
+    --yellow: #ffd60a;
+    --green: #30d158;
+    --blue: #0a84ff;
+    --purple: #bf5af2;
+    --text: #f0f0f5;
+    --muted: #8e8e9a;
+    --glow-red: 0 0 40px rgba(255,59,59,0.3);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* ── AMBIENT GLOW BG ── */
+  .bg-glow {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.15;
+  }
+  .bg-glow-1 { width: 600px; height: 600px; background: #ff3b3b; top: -200px; right: -100px; }
+  .bg-glow-2 { width: 400px; height: 400px; background: #bf5af2; bottom: 10%; left: -100px; }
+  .bg-glow-3 { width: 300px; height: 300px; background: #0a84ff; top: 50%; right: 20%; }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 960px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  /* ── NAV ── */
+  nav {
+    padding: 28px 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--red); }
+  .logo-badge {
+    display: inline-block;
+    background: rgba(255,59,59,0.15);
+    border: 1px solid rgba(255,59,59,0.3);
+    color: var(--red);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 1.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    margin-left: 10px;
+    vertical-align: middle;
+    text-transform: uppercase;
+  }
+  .nav-tag {
+    font-size: 13px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 20px;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 60px 0 40px;
+    text-align: center;
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--red);
+    border: 1px solid rgba(255,59,59,0.3);
+    background: rgba(255,59,59,0.08);
+    padding: 6px 16px;
+    border-radius: 20px;
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .hero-eyebrow::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--red);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(42px, 7vw, 76px);
+    font-weight: 800;
+    line-height: 1.0;
+    letter-spacing: -2px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+  h1 em {
+    font-style: normal;
+    color: var(--red);
+    position: relative;
+  }
+  h1 em::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 0; right: 0;
+    height: 3px;
+    background: var(--red);
+    border-radius: 2px;
+    opacity: 0.5;
+  }
+
+  .hero-sub {
+    font-size: 18px;
+    color: var(--muted);
+    max-width: 540px;
+    margin: 0 auto 40px;
+    line-height: 1.6;
+    font-weight: 300;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── STAT PILLS ── */
+  .stat-pills {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 50px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+  .pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 8px 16px;
+    border-radius: 20px;
+  }
+  .pill-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── DROP ZONE ── */
+  .upload-zone {
+    animation: fadeUp 0.6s 0.4s ease both;
+  }
+  .drop-area {
+    border: 2px dashed rgba(255,59,59,0.3);
+    background: linear-gradient(135deg, rgba(255,59,59,0.04) 0%, rgba(191,90,242,0.04) 100%);
+    border-radius: 20px;
+    padding: 56px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .drop-area::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(255,59,59,0.06) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .drop-area:hover, .drop-area.dragover {
+    border-color: var(--red);
+    box-shadow: var(--glow-red);
+  }
+  .drop-area:hover::before, .drop-area.dragover::before { opacity: 1; }
+
+  .upload-icon {
+    width: 72px; height: 72px;
+    margin: 0 auto 20px;
+    background: rgba(255,59,59,0.12);
+    border: 1.5px solid rgba(255,59,59,0.3);
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    transition: transform 0.3s;
+  }
+  .drop-area:hover .upload-icon { transform: translateY(-4px); }
+
+  .drop-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .drop-sub { font-size: 14px; color: var(--muted); margin-bottom: 24px; }
+
+  .btn-upload {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--red);
+    color: white;
+    border: none;
+    padding: 14px 28px;
+    border-radius: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 20px rgba(255,59,59,0.4);
+  }
+  .btn-upload:hover { background: #ff5555; transform: translateY(-2px); box-shadow: 0 0 30px rgba(255,59,59,0.6); }
+
+  #file-input { display: none; }
+
+  .file-selected {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    background: rgba(48,209,88,0.1);
+    border: 1px solid rgba(48,209,88,0.3);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-top: 16px;
+    text-align: left;
+  }
+  .file-selected.show { display: flex; }
+  .file-icon { font-size: 28px; }
+  .file-name { font-weight: 500; font-size: 15px; }
+  .file-size { font-size: 13px; color: var(--muted); }
+
+  .btn-analyze {
+    display: none;
+    width: 100%;
+    margin-top: 16px;
+    background: linear-gradient(135deg, #ff3b3b, #bf5af2);
+    color: white;
+    border: none;
+    padding: 18px;
+    border-radius: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 0 30px rgba(255,59,59,0.3);
+  }
+  .btn-analyze.show { display: block; }
+  .btn-analyze:hover { transform: translateY(-2px); box-shadow: 0 0 50px rgba(255,59,59,0.5); }
+  .btn-analyze:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  /* ── LOADING ── */
+  #loading {
+    display: none;
+    text-align: center;
+    padding: 60px 0;
+  }
+  #loading.show { display: block; }
+  .scan-animation {
+    width: 120px; height: 120px;
+    margin: 0 auto 24px;
+    position: relative;
+  }
+  .scan-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    animation: spin 1.5s linear infinite;
+  }
+  .scan-ring:nth-child(1) { border-top-color: var(--red); }
+  .scan-ring:nth-child(2) { inset: 12px; border-top-color: var(--purple); animation-duration: 1s; animation-direction: reverse; }
+  .scan-ring:nth-child(3) { inset: 24px; border-top-color: var(--blue); animation-duration: 2s; }
+  .scan-center {
+    position: absolute;
+    inset: 36px;
+    background: rgba(255,59,59,0.15);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .loading-sub { color: var(--muted); font-size: 14px; }
+  .loading-steps { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .step-item { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .step-item.active { color: var(--text); }
+  .step-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+  .step-item.active .step-dot { background: var(--red); }
+
+  /* ── RESULTS ── */
+  #results { display: none; }
+  #results.show { display: block; }
+
+  /* Score card */
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 40px;
+    margin: 40px 0 32px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 32px;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.5s ease both;
+  }
+  .score-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--verdict-color, var(--red));
+  }
+
+  .score-ring {
+    width: 110px; height: 110px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-bg { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 8; }
+  .score-ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+  .score-number {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+  }
+  .score-val { font-size: 28px; font-weight: 800; line-height: 1; }
+  .score-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+
+  .score-info h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+  }
+  .score-info p { color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+  .score-stats { display: flex; flex-direction: column; gap: 10px; text-align: right; }
+  .stat-row { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .stat-count {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    min-width: 30px;
+    text-align: right;
+  }
+  .stat-lbl { font-size: 12px; color: var(--muted); }
+
+  /* Meta row */
+  .meta-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+    animation: fadeUp 0.5s 0.1s ease both;
+  }
+  .meta-chip {
+    flex: 1;
+    min-width: 140px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    text-align: center;
+  }
+  .meta-chip-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .meta-chip-lbl { font-size: 12px; color: var(--muted); }
+
+  /* Findings */
+  .findings-header {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: fadeUp 0.5s 0.2s ease both;
+  }
+  .findings-header span {
+    background: rgba(255,59,59,0.15);
+    color: var(--red);
+    font-size: 13px;
+    padding: 3px 10px;
+    border-radius: 6px;
+  }
+
+  .finding-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+    transition: border-color 0.2s;
+  }
+  .finding-card:hover { border-color: rgba(255,255,255,0.15); }
+
+  .finding-header {
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .finding-icon {
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .finding-meta { flex: 1; }
+  .finding-category {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .finding-sub { font-size: 13px; color: var(--muted); }
+
+  .risk-badge {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    text-transform: uppercase;
+  }
+
+  .chevron {
+    color: var(--muted);
+    font-size: 18px;
+    transition: transform 0.3s;
+    flex-shrink: 0;
+  }
+  .finding-card.open .chevron { transform: rotate(180deg); }
+
+  .finding-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+  }
+  .finding-card.open .finding-body { max-height: 1000px; }
+  .finding-body-inner { padding: 0 24px 24px; }
+
+  .finding-section-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 16px 0 8px;
+  }
+
+  .finding-explanation {
+    font-size: 14px;
+    line-height: 1.6;
+    color: rgba(240,240,245,0.8);
+    padding: 14px 16px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 10px;
+    border-left: 3px solid;
+  }
+
+  .finding-advice {
+    font-size: 14px;
+    line-height: 1.6;
+    color: rgba(240,240,245,0.8);
+    padding: 14px 16px;
+    background: rgba(48,209,88,0.06);
+    border-radius: 10px;
+    border-left: 3px solid var(--green);
+  }
+
+  .clause-snippet {
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    font-style: italic;
+    color: var(--muted);
+    padding: 12px 14px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border-left: 2px solid rgba(255,255,255,0.1);
+    line-height: 1.5;
+  }
+
+  /* Clean result */
+  .clean-result {
+    text-align: center;
+    padding: 60px 40px;
+    background: var(--surface);
+    border: 1px solid rgba(48,209,88,0.3);
+    border-radius: 24px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.5s ease both;
+  }
+  .clean-icon { font-size: 56px; margin-bottom: 16px; }
+  .clean-title { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; color: var(--green); margin-bottom: 12px; }
+  .clean-sub { color: var(--muted); font-size: 16px; }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: rgba(255,59,59,0.1);
+    border: 1px solid rgba(255,59,59,0.3);
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin: 20px 0;
+    color: var(--red);
+    font-size: 15px;
+    text-align: center;
+  }
+  .error-box.show { display: block; }
+
+  /* Reset btn */
+  .btn-reset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 auto 60px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-reset:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 32px 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    position: relative;
+    z-index: 1;
+  }
+  footer strong { color: var(--text); }
+
+  /* How it works section */
+  .how-it-works {
+    padding: 40px 0 60px;
+    animation: fadeUp 0.6s 0.5s ease both;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    transition: border-color 0.2s;
+  }
+  .step-card:hover { border-color: rgba(255,59,59,0.3); }
+  .step-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    color: rgba(255,59,59,0.2);
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+  .step-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .step-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  @media (max-width: 640px) {
+    .steps-grid { grid-template-columns: 1fr; }
+    .score-card { grid-template-columns: 1fr; text-align: center; }
+    .score-stats { text-align: center; }
+    .stat-row { justify-content: center; }
+    h1 { font-size: 38px; letter-spacing: -1px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-glow bg-glow-1"></div>
+<div class="bg-glow bg-glow-2"></div>
+<div class="bg-glow bg-glow-3"></div>
+
+<div class="container">
+
+  <!-- NAV -->
+  <nav>
+    <div class="logo">Red<span>Flag</span><span class="logo-badge">NLP</span></div>
+    <div class="nav-tag">By Team 6</div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-eyebrow">AI-Powered Contract Analysis</div>
+    <h1>Find the <em>hidden risks</em><br>before you sign</h1>
+    <p class="hero-sub">Upload any legal contract and our NLP engine automatically detects dangerous clauses, explains the risks, and tells you what to negotiate.</p>
+
+    <div class="stat-pills">
+      <div class="pill"><div class="pill-dot" style="background:var(--red)"></div> IP Transfer</div>
+      <div class="pill"><div class="pill-dot" style="background:var(--orange)"></div> Non-Compete</div>
+      <div class="pill"><div class="pill-dot" style="background:var(--red)"></div> Unlimited Liability</div>
+      <div class="pill"><div class="pill-dot" style="background:var(--orange)"></div> Auto-Renewal</div>
+      <div class="pill"><div class="pill-dot" style="background:var(--yellow)"></div> Jurisdiction</div>
+    </div>
+  </section>
+
+  <!-- UPLOAD -->
+  <section class="upload-zone" id="upload-section">
+    <div class="drop-area" id="drop-area">
+      <div class="upload-icon">📄</div>
+      <div class="drop-title">Drop your contract here</div>
+      <div class="drop-sub">Supports PDF format · Your document is never stored</div>
+      <button class="btn-upload" onclick="document.getElementById('file-input').click()">
+        &#8679; Choose PDF File
+      </button>
+      <input type="file" id="file-input" accept=".pdf">
+    </div>
+
+    <div class="file-selected" id="file-selected">
+      <div class="file-icon">📑</div>
+      <div>
+        <div class="file-name" id="file-name">contract.pdf</div>
+        <div class="file-size" id="file-size">—</div>
+      </div>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+
+    <button class="btn-analyze" id="btn-analyze" onclick="analyzeContract()">
+      🔍 &nbsp;Analyze Contract for Red Flags
+    </button>
+  </section>
+
+  <!-- LOADING -->
+  <section id="loading">
+    <div class="scan-animation">
+      <div class="scan-ring"></div>
+      <div class="scan-ring"></div>
+      <div class="scan-ring"></div>
+      <div class="scan-center">⚖️</div>
+    </div>
+    <div class="loading-text">Scanning contract...</div>
+    <div class="loading-sub">Running NLP analysis on your document</div>
+    <div class="loading-steps">
+      <div class="step-item active" id="step1"><div class="step-dot"></div> Extracting text from PDF</div>
+      <div class="step-item" id="step2"><div class="step-dot"></div> Splitting into clauses</div>
+      <div class="step-item" id="step3"><div class="step-dot"></div> Detecting risk patterns</div>
+      <div class="step-item" id="step4"><div class="step-dot"></div> Generating report</div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results">
+    <div id="results-content"></div>
+    <button class="btn-reset" onclick="resetApp()">↩ Analyze Another Contract</button>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="how-it-works" id="how-it-works">
+    <div class="section-title">How It Works</div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">01</div>
+        <div class="step-title">Upload PDF</div>
+        <div class="step-desc">Drop in any legal contract — NDA, employment agreement, Terms of Service, freelance contract.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">02</div>
+        <div class="step-title">NLP Analysis</div>
+        <div class="step-desc">Our engine uses pattern matching and NLP to identify over 10 categories of risky clauses.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">03</div>
+        <div class="step-title">Get Your Report</div>
+        <div class="step-desc">See a risk score, flagged clauses with explanations, and actionable negotiation advice.</div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <strong>RedFlag</strong> — Automated Legal Contract Auditor &nbsp;·&nbsp; Built with Python + NLP &nbsp;·&nbsp; <strong>Team 6</strong>
+    <br><br>
+    <span style="color: #555; font-size: 11px;">⚠️ This tool is for informational purposes only and does not constitute legal advice. Always consult a qualified lawyer before signing contracts.</span>
+  </div>
+</footer>
+
+<script>
+const dropArea = document.getElementById('drop-area');
+const fileInput = document.getElementById('file-input');
+let selectedFile = null;
+
+// Drag & drop
+dropArea.addEventListener('dragover', e => { e.preventDefault(); dropArea.classList.add('dragover'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('dragover'));
+dropArea.addEventListener('drop', e => {
+  e.preventDefault();
+  dropArea.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.name.toLowerCase().endsWith('.pdf')) {
+    showError('Please upload a PDF file.');
+    return;
+  }
+  selectedFile = file;
+  document.getElementById('file-name').textContent = file.name;
+  document.getElementById('file-size').textContent = (file.size / 1024).toFixed(1) + ' KB';
+  document.getElementById('file-selected').classList.add('show');
+  document.getElementById('btn-analyze').classList.add('show');
+  hideError();
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = '⚠️ ' + msg;
+  el.classList.add('show');
+}
+function hideError() { document.getElementById('error-box').classList.remove('show'); }
+
+// Animate loading steps
+function animateSteps() {
+  const steps = ['step1','step2','step3','step4'];
+  let i = 1;
+  return setInterval(() => {
+    if (i < steps.length) {
+      document.getElementById(steps[i]).classList.add('active');
+      i++;
+    }
+  }, 600);
+}
+
+async function analyzeContract() {
+  if (!selectedFile) return;
+
+  const btn = document.getElementById('btn-analyze');
+  btn.disabled = true;
+
+  // Hide upload, show loading
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('how-it-works').style.display = 'none';
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('results').classList.remove('show');
+
+  const stepTimer = animateSteps();
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+
+  try {
+    const res = await fetch('/analyze', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    clearInterval(stepTimer);
+    await new Promise(r => setTimeout(r, 400)); // brief pause
+
+    document.getElementById('loading').classList.remove('show');
+
+    if (data.error) {
+      document.getElementById('upload-section').style.display = 'block';
+      showError(data.error);
+      btn.disabled = false;
+    } else {
+      document.getElementById('results').classList.add('show');
+      renderResults(data);
+    }
+  } catch (err) {
+    clearInterval(stepTimer);
+    document.getElementById('loading').classList.remove('show');
+    document.getElementById('upload-section').style.display = 'block';
+    showError('Network error — make sure the server is running.');
+    btn.disabled = false;
+  }
+}
+
+function renderResults(data) {
+  const container = document.getElementById('results-content');
+
+  // Score color
+  const scoreColor = data.verdict_color;
+
+  // Circumference for SVG ring
+  const circumference = 2 * Math.PI * 45; // r=45
+  const offset = circumference * (1 - data.score / 100);
+
+  let html = `
+    <div class="score-card" style="--verdict-color: ${scoreColor}">
+      <div class="score-ring">
+        <svg viewBox="0 0 100 100" width="110" height="110">
+          <circle class="score-ring-bg" cx="50" cy="50" r="45"/>
+          <circle class="score-ring-fill"
+            cx="50" cy="50" r="45"
+            stroke="${scoreColor}"
+            stroke-dasharray="${circumference}"
+            stroke-dashoffset="${offset}"
+            id="ring-fill"
+          />
+        </svg>
+        <div class="score-number">
+          <div class="score-val" style="color:${scoreColor}">${data.score}</div>
+          <div class="score-label">SCORE</div>
+        </div>
+      </div>
+
+      <div class="score-info">
+        <h2 style="color:${scoreColor}">${data.verdict}</h2>
+        <p>${data.verdict_desc}</p>
+      </div>
+
+      <div class="score-stats">
+        <div class="stat-row">
+          <div class="stat-count" style="color:var(--red)">${data.high_risk}</div>
+          <div class="stat-lbl">High Risk</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-count" style="color:var(--orange)">${data.medium_risk}</div>
+          <div class="stat-lbl">Medium Risk</div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-count" style="color:var(--yellow)">${data.low_risk}</div>
+          <div class="stat-lbl">Low Risk</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta-row">
+      <div class="meta-chip">
+        <div class="meta-chip-val">${data.word_count.toLocaleString()}</div>
+        <div class="meta-chip-lbl">Words Analyzed</div>
+      </div>
+      <div class="meta-chip">
+        <div class="meta-chip-val">${data.sentence_count}</div>
+        <div class="meta-chip-lbl">Clauses Reviewed</div>
+      </div>
+      <div class="meta-chip">
+        <div class="meta-chip-val">${data.total_flags}</div>
+        <div class="meta-chip-lbl">Red Flags Found</div>
+      </div>
+    </div>
+  `;
+
+  if (data.findings.length === 0) {
+    html += `
+      <div class="clean-result">
+        <div class="clean-icon">✅</div>
+        <div class="clean-title">No Red Flags Detected</div>
+        <div class="clean-sub">This contract appears clean based on our rule set. We still recommend a legal review for high-value agreements.</div>
+      </div>`;
+  } else {
+    html += `<div class="findings-header">Red Flags Found <span>${data.total_flags} issues</span></div>`;
+    data.findings.forEach((f, i) => {
+      const bgColor = f.color + '18';
+      const borderColor = f.color + '44';
+      const delay = i * 0.07;
+      html += `
+        <div class="finding-card" id="card-${i}" style="animation-delay:${delay}s">
+          <div class="finding-header" onclick="toggleCard(${i})">
+            <div class="finding-icon" style="background:${bgColor}; border:1px solid ${borderColor}">${f.icon}</div>
+            <div class="finding-meta">
+              <div class="finding-category">${f.category}</div>
+              <div class="finding-sub">${f.count} clause${f.count > 1 ? 's' : ''} detected</div>
+            </div>
+            <div class="risk-badge" style="background:${bgColor}; color:${f.color}; border:1px solid ${borderColor}">${f.risk_level}</div>
+            <div class="chevron">▾</div>
+          </div>
+          <div class="finding-body">
+            <div class="finding-body-inner">
+              <div class="finding-section-title">What This Means</div>
+              <div class="finding-explanation" style="border-color:${f.color}">${f.explanation}</div>
+              <div class="finding-section-title">What To Do</div>
+              <div class="finding-advice">💡 ${f.advice}</div>
+              <div class="finding-section-title">Detected Clause${f.clauses_found.length > 1 ? 's' : ''}</div>
+              ${f.clauses_found.map(c => `<div class="clause-snippet">"${escapeHtml(c)}"</div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    });
+  }
+
+  container.innerHTML = html;
+}
+
+function toggleCard(i) {
+  document.getElementById('card-' + i).classList.toggle('open');
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function resetApp() {
+  selectedFile = null;
+  fileInput.value = '';
+  document.getElementById('file-selected').classList.remove('show');
+  document.getElementById('btn-analyze').classList.remove('show');
+  document.getElementById('btn-analyze').disabled = false;
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('results-content').innerHTML = '';
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('how-it-works').style.display = 'block';
+  hideError();
+  // Reset loading steps
+  ['step1','step2','step3','step4'].forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.classList.remove('active');
+    if (i === 0) el.classList.add('active');
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
