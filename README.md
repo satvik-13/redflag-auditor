@@ -4,24 +4,11 @@ An NLP-powered web app that scans legal contracts (PDF) for risky clauses and ex
 
 Built with Python + Flask + pdfplumber. No paid APIs. No data stored.
 
----
-
-## 🚀 Deploy on Render (Free, Recommended)
-
-1. Push this folder to a GitHub repo
-2. Go to [render.com](https://render.com) → **New Web Service**
-3. Connect your GitHub repo
-4. Render auto-detects `render.yaml` — just click **Deploy**
-5. Your app is live at `https://redflag-contract-auditor.onrender.com`
 
 ---
+LIVE DEPLOYED APP LINK:
 
-## 🚀 Deploy on Railway (Alternative)
-
-1. Push to GitHub
-2. Go to [railway.app](https://railway.app) → **New Project → Deploy from GitHub**
-3. Select repo → Railway detects the Procfile automatically
-4. Done! You get a free `*.up.railway.app` URL
+https://web-production-86db9.up.railway.app 
 
 ---
 
