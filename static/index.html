@@ -693,14 +693,18 @@
 
   <!-- UPLOAD -->
   <section class="upload-zone" id="upload-section">
-    <div class="drop-area" id="drop-area">
+
+    <!-- hidden real file input -->
+    <input type="file" id="file-input" accept=".pdf" style="display:none;">
+
+    <!-- clicking anywhere on drop-area triggers the input -->
+    <div class="drop-area" id="drop-area" onclick="document.getElementById('file-input').click()">
       <div class="upload-icon">📄</div>
       <div class="drop-title">Drop your contract here</div>
       <div class="drop-sub">Supports PDF format · Your document is never stored</div>
-      <button class="btn-upload" onclick="document.getElementById('file-input').click()">
+      <div class="btn-upload" style="pointer-events:none;">
         &#8679; Choose PDF File
-      </button>
-      <input type="file" id="file-input" accept=".pdf">
+      </div>
     </div>
 
     <div class="file-selected" id="file-selected">
